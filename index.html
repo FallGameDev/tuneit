@@ -90,6 +90,10 @@ dialog small{color:var(--dim);display:block;margin-top:4px;word-break:break-all}
 @media(max-width:860px){nav{display:none}main{left:0;padding:16px}.src button{padding:6px 8px}.logo span{font-size:22px}.right input,.time{display:none}footer{grid-template-columns:1fr auto}.right{display:none}.search{display:none}header .m{display:flex}}
 @media(max-width:860px){.search.open{display:flex;position:absolute;left:8px;right:8px;top:11px;z-index:2;max-width:none}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+.al{cursor:pointer}.al:hover{text-decoration:underline;color:var(--text)}
+.circ{border-radius:50%!important}
+.ah{display:flex;gap:24px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
+.ah .av{width:160px;height:160px;border-radius:50%;background:var(--panel2) center/cover;flex:none}
 </style>
 </head>
 <body>
@@ -157,7 +161,8 @@ const fmt=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const ico='<svg width="22" height="22" viewBox="0 0 24 24" fill="#fff"><path d="M8 5v14l11-7z"/></svg>';
 
-function row(t,i,list){const cur=st.list[st.idx]&&st.list[st.idx].id===t.id;return `<button class="row${cur?' cur':''}" data-i="${i}" data-l="${list}"><div class="cv" style="background:${t.img?`url(${esc(t.img)}) center/cover`:t.c}"></div><div class="txt"><b>${esc(t.t)}</b><span>${esc(t.a)}</span></div><span class="dur">${t.d?fmt(t.d):''}</span></button>`}
+function alink(t){return t.aid?`<span class="al" data-ar="${esc(t.aid)}" data-as="${t.src}" data-an="${esc(t.a)}">${esc(t.a)}</span>`:`<span>${esc(t.a)}</span>`}
+function row(t,i,list){const cur=st.list[st.idx]&&st.list[st.idx].id===t.id;return `<div class="row${cur?' cur':''}" role="button" tabindex="0" data-i="${i}" data-l="${list}"><div class="cv" style="background:${t.img?`url(${esc(t.img)}) center/cover`:t.c}"></div><div class="txt"><b>${esc(t.t)}</b>${alink(t)}</div><span class="dur">${t.d?fmt(t.d):''}</span></div>`}
 function card(t,i){return `<button class="card" data-i="${i}" data-l="demo"><div class="cv" style="background:${t.c}"><i>${ico}</i></div><b>${esc(t.t)}</b><span>${esc(t.a)}</span></button>`}
 const lists={demo};
 function setup(){return !!(CONFIG.YOUTUBE_API_KEY||(CONFIG.SPOTIFY_CLIENT_ID&&CONFIG.SPOTIFY_CLIENT_SECRET))}
@@ -166,7 +171,11 @@ function render(){
   const m=$('#main');
   if(st.results){
     lists.res=st.results;
-    m.innerHTML=`<h1>Results</h1><p class="sub">${esc(st.msg)}</p>${st.results.map((t,i)=>row(t,i,'res')).join('')||'<p class="sub">No songs found. Try different words.</p>'}`;return}
+    const ar=(st.artists||[]).map(a=>`<button class="card" data-ar="${esc(a.id)}" data-as="${a.src}" data-an="${esc(a.name)}"><div class="cv circ" style="background:var(--panel2) url(${esc(a.img)}) center/cover"></div><b>${esc(a.name)}</b><span>Artist</span></button>`).join('');
+    m.innerHTML=`<h1>Results</h1><p class="sub">${esc(st.msg)}</p>${ar?`<h2>Artists</h2><div class="shelf">${ar}</div><h2>Songs</h2>`:''}${st.results.map((t,i)=>row(t,i,'res')).join('')||'<p class="sub">No songs found. Try different words.</p>'}`;return}
+  if(st.view==='artist'&&st.artist){
+    const a=st.artist;lists.art=a.tracks||[];
+    m.innerHTML=`<div class="ah"><div class="av" style="background-image:url(${esc(a.img||'')})"></div><div><h1 style="margin:0">${esc(a.name)}</h1><p class="sub">${esc(a.sub||'')}</p>${lists.art.length?'<button class="btn pri" id="aplay">Play</button>':''}</div></div><h2>Songs</h2>${a.err?`<p class="sub">${esc(a.err)}</p>`:a.tracks?(lists.art.map((t,i)=>row(t,i,'art')).join('')||'<p class="sub">No songs found for this artist.</p>'):'<p class="sub">Loading…</p>'}`;return}
   if(st.view==='explore'){m.innerHTML=`<h1>Explore</h1><p class="sub">Moods and genres</p><div class="shelf" style="flex-wrap:wrap">${chips.map((c,i)=>`<button class="card chipcard" data-q="${c}"><div class="cv" style="background:${cv(i+3)};display:grid;place-items:end start;padding:12px;font:700 26px 'Roboto Condensed'">${c}</div></button>`).join('')}</div>`;return}
   if(st.view==='library'){m.innerHTML=`<h1>Library</h1><p class="sub">Liked songs</p>${demo.slice(0,8).map((t,i)=>row(t,i,'demo')).join('')}`;return}
   if(st.view.startsWith('pl')){const n=+st.view[2],names=['Liked songs','Late night drive','Focus flow'];const l=demo.filter((_,i)=>(i+n)%3!==1);lists['pl'+n]=l;m.innerHTML=`<h1>${names[n]}</h1><p class="sub">${l.length} songs</p>${l.map((t,i)=>row(t,i,'pl'+n)).join('')}`;return}
@@ -180,7 +189,7 @@ function render(){
 function play(list,i){st.list=lists[list]||demo;st.idx=i;load()}
 function load(){
   const t=st.list[st.idx];if(!t)return;clearInterval(st.timer);st.pos=0;if(yp){try{yp.destroy()}catch(e){}yp=null}
-  $('#npt').textContent=t.t;$('#npa').textContent=t.a;$('#npc').style.background=t.img?`url(${t.img}) center/cover`:t.c;
+  $('#npt').textContent=t.t;$('#npc').style.background=t.img?`url(${t.img}) center/cover`:t.c;
   const e=$('#embed');
   if(t.src==='yt'){e.style.display='block';st.playing=true;st.dur=0;ytLoad(t)}
   else if(t.src==='sp'){e.style.display='block';e.innerHTML=`<iframe height="152" allow="autoplay; encrypted-media" src="https://open.spotify.com/embed/track/${encodeURIComponent(t.id)}?autoplay=1" title="Spotify player"></iframe>`;st.playing=true}
@@ -216,10 +225,12 @@ $('#bar').onclick=e=>{const t=st.list[st.idx];if(!t)return;const f=e.offsetX/e.c
 $('#vol').oninput=()=>{if(yp&&yp.setVolume)yp.setVolume(+$('#vol').value)};
 $('.np').onclick=()=>{if(st.list[st.idx])$('#npv').classList.toggle('open')};
 $('#nvx').onclick=()=>$('#npv').classList.remove('open');
-function art(t){const a=$('#art');a.style.backgroundImage=t.big||t.img?`url(${t.big||t.img})`:t.c;a.style.aspectRatio=t.src==='yt'?'16/9':'1';$('#nvt').textContent=t.t;$('#nva').textContent=t.a}
+function art(t){for(const el of [$('#npa'),$('#nva')]){el.textContent=t.a;el.className=(t.aid?'al ':'')+(el.id==='nva'?'sub':'');el.dataset.ar=t.aid||'';el.dataset.as=t.src;el.dataset.an=t.a}const a=$('#art');a.style.backgroundImage=t.big||t.img?`url(${t.big||t.img})`:t.c;a.style.aspectRatio=t.src==='yt'?'16/9':'1';$('#nvt').textContent=t.t;}
 $('#main').onclick=e=>{
   const r=e.target.closest('[data-i]');if(r)return play(r.dataset.l,+r.dataset.i);
-  const c=e.target.closest('[data-q]');if(c){$('#q').value=c.dataset.q;search(c.dataset.q)}};
+  const c=e.target.closest('[data-q]');if(c){$('#q').value=c.dataset.q;search(c.dataset.q)}
+  if(e.target.id==='aplay')play('art',0)};
+$('#main').onkeydown=e=>{if(e.key==='Enter'&&e.target.classList.contains('row'))e.target.click()};
 document.querySelector('nav').onclick=e=>{const b=e.target.closest('button');if(!b)return;
   st.results=null;st.view=b.dataset.pl!==undefined?'pl'+b.dataset.pl:b.dataset.v;
   document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));render()};
@@ -230,27 +241,42 @@ $('#s-ytm').onclick=()=>setSrc('ytm');$('#s-sp').onclick=()=>setSrc('sp');
 $('#sf').onsubmit=e=>{e.preventDefault();const q=$('#q').value.trim();if(q)search(q);else{st.results=null;render()}};
 
 let spTok={v:'',exp:0};
+const hasSp=()=>CONFIG.SPOTIFY_CLIENT_ID&&CONFIG.SPOTIFY_CLIENT_SECRET,hasYt=()=>CONFIG.YOUTUBE_API_KEY;
 async function spToken(){
   if(spTok.v&&Date.now()<spTok.exp)return spTok.v;
   const r=await fetch('https://accounts.spotify.com/api/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded',Authorization:'Basic '+btoa(CONFIG.SPOTIFY_CLIENT_ID+':'+CONFIG.SPOTIFY_CLIENT_SECRET)},body:'grant_type=client_credentials'});
   if(!r.ok)throw new Error('Spotify rejected your client ID and secret.');
   const j=await r.json();spTok={v:j.access_token,exp:Date.now()+(j.expires_in-60)*1000};return spTok.v;
 }
+async function sp(path){const r=await fetch('https://api.spotify.com/v1/'+path,{headers:{Authorization:'Bearer '+await spToken()}});if(!r.ok)throw new Error('Spotify returned an error ('+r.status+').');return r.json()}
+const spImg=(o,i)=>(o.images&&(o.images[i]||o.images[0])||{}).url||'';
+const spTrack=t=>({id:t.id,t:t.name,a:t.artists.map(x=>x.name).join(', '),aid:t.artists[0]&&t.artists[0].id,d:Math.round(t.duration_ms/1000),img:spImg(t.album,1),big:spImg(t.album,0),src:'sp'});
+async function yt(path,p){const r=await fetch('https://www.googleapis.com/youtube/v3/'+path+'?'+new URLSearchParams({...p,key:CONFIG.YOUTUBE_API_KEY}));if(!r.ok)throw new Error('YouTube returned an error ('+r.status+'). Check your API key and quota.');return r.json()}
+const dec=s=>{const d=document.createElement('textarea');d.innerHTML=s;return d.value};
+const clean=n=>dec(n).replace(/\s*-\s*Topic$/i,'').replace(/VEVO$/i,'').trim();
+const isoSec=s=>{const m=/PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/.exec(s||'')||[];return(+m[1]||0)*3600+(+m[2]||0)*60+(+m[3]||0)};
+async function ytTracks(p){
+  const j=await yt('search',{part:'snippet',type:'video',videoCategoryId:'10',videoEmbeddable:'true',maxResults:'25',...p});
+  const ids=j.items.map(v=>v.id.videoId);if(!ids.length)return[];
+  const d=await yt('videos',{part:'contentDetails,snippet',id:ids.join(',')});
+  const by={};d.items.forEach(v=>by[v.id]=v);
+  return ids.map(i=>by[i]).filter(Boolean).map(v=>({id:v.id,t:dec(v.snippet.title),a:clean(v.snippet.channelTitle),aid:v.snippet.channelId,d:isoSec(v.contentDetails.duration),img:(v.snippet.thumbnails.medium||v.snippet.thumbnails.default).url,big:'https://i.ytimg.com/vi/'+v.id+'/hqdefault.jpg',src:'yt',sh:/#shorts?\b/i.test(v.snippet.title+' '+(v.snippet.description||''))})).filter(t=>t.d>60&&!t.sh);
+}
+const fmtN=n=>Intl.NumberFormat('en',{notation:'compact'}).format(n);
+async function ytArtists(tracks){
+  const ids=[...new Set(tracks.map(t=>t.aid))].slice(0,5);if(!ids.length)return[];
+  const j=await yt('channels',{part:'snippet,statistics',id:ids.join(',')});
+  return ids.map(i=>j.items.find(c=>c.id===i)).filter(Boolean).map(c=>({id:c.id,name:clean(c.snippet.title),img:(c.snippet.thumbnails.medium||c.snippet.thumbnails.default).url,src:'yt'}));
+}
 async function search(q){
-  const name=st.src==='sp'?'Spotify':'YouTube Music';
-  const hasSp=CONFIG.SPOTIFY_CLIENT_ID&&CONFIG.SPOTIFY_CLIENT_SECRET,hasYt=CONFIG.YOUTUBE_API_KEY;
+  const name=st.src==='sp'?'Spotify':'YouTube Music';st.artists=[];
   try{
-    if(st.src==='sp'&&hasSp){
-      const r=await fetch('https://api.spotify.com/v1/search?type=track&limit=20&q='+encodeURIComponent(q),{headers:{Authorization:'Bearer '+await spToken()}});
-      if(!r.ok)throw new Error('Spotify returned an error ('+r.status+').');
-      const j=await r.json();
-      st.results=j.tracks.items.map(t=>({id:t.id,t:t.name,a:t.artists.map(a=>a.name).join(', '),d:Math.round(t.duration_ms/1000),img:t.album.images[1]?.url||'',big:t.album.images[0]?.url||'',src:'sp'}));st.msg='From Spotify';
-    }else if(st.src==='ytm'&&hasYt){
-      const r=await fetch('https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoCategoryId=10&maxResults=20&q='+encodeURIComponent(q)+'&key='+encodeURIComponent(CONFIG.YOUTUBE_API_KEY));
-      if(!r.ok)throw new Error('YouTube returned an error ('+r.status+'). Check your API key.');
-      const j=await r.json();
-      const dec=s=>{const d=document.createElement('textarea');d.innerHTML=s;return d.value};
-      st.results=j.items.map(v=>({id:v.id.videoId,t:dec(v.snippet.title),a:dec(v.snippet.channelTitle),d:0,img:(v.snippet.thumbnails.medium||v.snippet.thumbnails.default).url,big:'https://i.ytimg.com/vi/'+v.id.videoId+'/hqdefault.jpg',src:'yt'}));st.msg='From YouTube';
+    if(st.src==='sp'&&hasSp()){
+      const j=await sp('search?type=track,artist&limit=20&q='+encodeURIComponent(q));
+      st.results=j.tracks.items.map(spTrack);
+      st.artists=j.artists.items.slice(0,5).map(a=>({id:a.id,name:a.name,img:spImg(a,1),src:'sp'}));st.msg='From Spotify';
+    }else if(st.src==='ytm'&&hasYt()){
+      st.results=await ytTracks({q});st.artists=await ytArtists(st.results);st.msg='From YouTube';
     }else{
       const k=q.toLowerCase();
       st.results=demo.filter(t=>(t.t+t.a).toLowerCase().includes(k));
@@ -261,7 +287,22 @@ async function search(q){
   }
   render();
 }
-
+async function openArtist(id,src,name){
+  st.results=null;st.view='artist';st.artist={id,src,name};$('#npv').classList.remove('open');render();
+  document.querySelectorAll('nav button').forEach(x=>x.classList.remove('on'));
+  try{
+    if(src==='sp'){
+      const [info,res]=await Promise.all([sp('artists/'+id),sp('search?type=track&limit=30&q='+encodeURIComponent('artist:"'+name+'"'))]);
+      st.artist={id,src,name:info.name,img:spImg(info,0),sub:fmtN(info.followers.total)+' followers',tracks:res.tracks.items.filter(t=>t.artists.some(a=>a.id===id)).sort((x,y)=>y.popularity-x.popularity).map(spTrack)};
+    }else{
+      const [ch,tr]=await Promise.all([yt('channels',{part:'snippet,statistics',id}),ytTracks({channelId:id,order:'viewCount'})]);
+      const c=ch.items[0];
+      st.artist={id,src,name:c?clean(c.snippet.title):name,img:c?(c.snippet.thumbnails.medium||c.snippet.thumbnails.default).url:'',sub:c&&!c.statistics.hiddenSubscriberCount?fmtN(c.statistics.subscriberCount)+' subscribers':'',tracks:tr};
+    }
+  }catch(err){st.artist={...st.artist,tracks:[],err:err.message||'Couldn’t load this artist.'}}
+  if(st.view==='artist')render();
+}
+document.addEventListener('click',e=>{const a=e.target.closest('[data-ar]');if(a&&a.dataset.ar){e.stopPropagation();e.preventDefault();openArtist(a.dataset.ar,a.dataset.as,a.dataset.an)}},true);
 render();ui();
 </script>
 </body>
